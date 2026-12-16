@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>헐크 런칭 타임라인 캘린더</title>
+<meta name="claude:search" content="샘플 발주일을 바꾸거나 희망 방송 시작일을 넣어 거꾸로 계산하면 샘플 수령, 현장 세팅, 방송, 결제 확정, 확정발주, 3PL 입고 일정이 자동으로 다시 계산되는 월간 캘린더와 일정 목록입니다. 가정 일수는 직접 고칠 수 있습니다.">
+<style>
+:root{--bg:#fafaf8;--fg:#1a1a1a;--mut:#6b6a65;--line:#dcdad3;--card:#fff;--acc:#1f5f4a;
+--c-plan:#8a8880;--c-dec:#2f6fb5;--c-sample:#b7791f;--c-set:#127a78;--c-live:#d6336c;--we:#c0392b;--c-ord:#7b4fb0;--c-ship:#2e8b3d;--c-hol:#9a9a9a}
+@media (prefers-color-scheme:dark){:root{--bg:#161615;--fg:#eee;--mut:#a09f99;--line:#3a3a37;--card:#1f1f1d;--acc:#6fcfab;
+--c-plan:#aaa79c;--c-dec:#6fa8e8;--c-sample:#e0a84a;--c-set:#4fc4c0;--c-live:#e0508a;--we:#ef7d70;--c-ord:#b793e6;--c-ship:#6cc47a;--c-hol:#777}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 "Noto Sans KR",system-ui,sans-serif}
+main{max-width:980px;margin:0 auto;padding:18px 14px 70px}
+h1{font-size:21px;margin:0 0 2px}.sub{color:var(--mut);font-size:13px;margin-bottom:12px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body><main>
+<h1>헐크 런칭 타임라인</h1>
+<div class="sub">샘플 발주일을 바꾸면 모든 일정이 다시 계산됩니다. 모든 날짜는 가안입니다.</div>
+
+<style>
+.top{display:flex;flex-wrap:wrap;gap:12px;align-items:end;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.top label{font-size:13px;color:var(--mut);display:block}
+input[type=date],input[type=number]{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg)}
+input[type=date]{font-size:18px;font-weight:700}
+.sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px;margin:12px 0}
+.sc{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.res{padding:8px 16px;border-radius:10px;color:#fff;font-weight:800;font-size:20px;line-height:1.3}.res small{display:block;font-weight:500;font-size:12px;opacity:.95}.res.ok{background:#1f7a3d}.res.bad{background:#c0392b}.res.go{background:var(--c-live)}
+.sc.hl{border-color:var(--acc);border-width:2px}.sc.warn b{color:var(--c-live)}.sc small{display:block;color:var(--mut);font-size:12px}.sc b{font-size:15px}
+details{margin:8px 0}summary{cursor:pointer;color:var(--acc);font-size:14px}
+.pg{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:8px}
+.pg input[type=number]{width:100%}
+.btn{font:inherit;padding:7px 12px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--fg);cursor:pointer}
+</style>
+<div class="top">
+ <div style="width:100%"><label style="display:inline-block;margin-right:14px;font-size:14px;color:var(--fg)"><input type="radio" name="mode" value="fwd"> 샘플 발주일로 계산</label><label style="display:inline-block;font-size:14px;color:var(--fg)"><input type="radio" name="mode" value="rev"> 방송 시작일로 역산 (헐크가 원하는 날짜)</label></div>
+ <div id="w_d0"><label for="d0">샘플 발주일 (시안 확정은 전날까지)</label><input type="date" id="d0"></div>
+ <div id="w_bs"><label for="bs">방송 시작일 (헐크 희망일)</label><input type="date" id="bs"></div>
+ <div id="res" class="res"></div>
+ <div><button class="btn" id="rst">처음 가안으로 되돌리기</button></div>
+</div>
+<div class="sum" id="sum"></div>
+<details><summary>가정 수정 (일수)</summary>
+<div class="pg">
+ <div><label class="s" for="p_talk">시안 소통·확정 기간(일)</label><input type="number" id="p_talk" min="1"></div>
+ <div><label class="s" for="p_sample">샘플 소요(일)</label><input type="number" id="p_sample" min="1"></div>
+ <div><label class="s" for="p_set">현장 세팅(일)</label><input type="number" id="p_set" min="1"></div>
+ <div><label class="s" for="p_live">방송(일)</label><input type="number" id="p_live" min="1"></div>
+ <div><label class="s" for="p_pay">방송 후 결제 마감 최대(일)</label><input type="number" id="p_pay" min="0"></div>
+ <div><label class="s" for="p_prod">발주~3PL 입고(일)</label><input type="number" id="p_prod" min="1"></div>
+</div>
+<label style="display:block;margin-top:8px;font-size:14px"><input type="checkbox" id="p_hol"> 설 연휴 등 공휴일 휴무를 발주~입고 기간에 반영 (공장·도금 휴무 가정)</label>
+<div class="sub" style="margin-top:4px">공휴일은 2026-12 ~ 2027-03만 반영했습니다 (12/25, 1/1, 설 연휴 2/6~2/9, 3/1).</div>
+</details>
+
+<style>
+.legend{display:flex;flex-wrap:wrap;gap:10px;font-size:12px;margin:10px 0}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:middle}
+.cwrap{margin-top:12px}.mon{margin:22px 0 6px;font-size:17px;font-weight:800}.cell.off{background:transparent}
+.dhs{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border:1px solid var(--line);border-bottom:0;background:var(--card)}
+.dh{padding:3px;text-align:center;font-size:12px;color:var(--mut)}
+.week{position:relative;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-left:1px solid var(--line);border-top:1px solid var(--line)}
+.week:last-child{border-bottom:1px solid var(--line)}
+.cell{padding:2px 3px;border-right:1px solid var(--line);background:var(--card)}
+.cell.m1{background:color-mix(in srgb,var(--card) 90%,var(--line))}
+.cell.we .n{color:var(--we)}.cell.live{background:color-mix(in srgb,var(--c-live) 18%,var(--card))}.cell.today{outline:2px solid var(--acc);outline-offset:-2px;z-index:1}
+.n{font-size:11px;color:var(--mut)}.n b{color:var(--fg)}
+.bar{position:absolute;height:16px;font-size:10.5px;line-height:16px;padding:0 4px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;z-index:2;pointer-events:auto}
+.bar.hi{background:var(--c);color:#fff;font-weight:800;border-radius:5px;box-shadow:0 0 0 2px color-mix(in srgb,var(--c) 35%,transparent)}
+.bar.one{background:var(--c);color:#fff;border-radius:4px}
+.bar.rg{background:color-mix(in srgb,var(--c) 24%,transparent);color:var(--fg)}
+.bar.rg.s{border-left:3px solid var(--c);border-top-left-radius:4px;border-bottom-left-radius:4px}
+.bar.rg.e{border-top-right-radius:4px;border-bottom-right-radius:4px}
+.list h2{font-size:16px;margin:22px 0 8px}
+.li{display:grid;grid-template-columns:118px 1fr;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
+.li .dt{font-weight:700;font-size:14px}.li .dd{font-size:12px;color:var(--mut)}
+.li .nm{font-size:14px}.li .nt{font-size:12px;color:var(--mut)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px}
+@media(max-width:600px){.bar{font-size:9.5px}.li{grid-template-columns:96px 1fr}}
+</style>
+<div class="legend" id="lg"></div>
+<div id="cal"></div>
+<div class="list"><h2>일정 목록</h2><div id="ls"></div></div>
+
+<script>
+(function(){
+var DOW=['일','월','화','수','목','금','토'];
+var CAT={plan:['준비','--c-plan'],dec:['결정·확정','--c-dec'],sample:['샘플','--c-sample'],set:['현장 세팅','--c-set'],live:['방송','--c-live'],ord:['결제·발주·입고','--c-ord'],hol:['공휴일','--c-hol']};
+var HOL={'2026-12-25':'성탄절','2027-01-01':'신정','2027-02-06':'설 연휴','2027-02-07':'설날','2027-02-08':'설 연휴','2027-02-09':'설 대체공휴일','2027-03-01':'삼일절'};
+var DEF={mode:'fwd',bs:'2027-01-25',d0:'2026-12-30',talk:14,sample:18,set:7,live:1,pay:3,prod:28,w1:2,w2:3,hol:false};
+var P=JSON.parse(JSON.stringify(DEF));
+try{var sv=JSON.parse(localStorage.getItem('hulk-tl2')||'null');if(sv)for(var k in DEF)if(sv[k]!=null)P[k]=sv[k]}catch(e){}
+function $(i){return document.getElementById(i)}
+function pd(s){var a=s.split('-');return new Date(+a[0],+a[1]-1,+a[2])}
+function iso(d){return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
+function add(d,n){var x=new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);return x}
+function isBiz(d){var w=d.getDay();return w>0&&w<6&&!HOL[iso(d)]}
+function nextBiz(d){while(!isBiz(d))d=add(d,1);return d}
+function addBiz(d,n){for(var i=0;i<n;i++){d=add(d,1);while(!isBiz(d))d=add(d,1)}return d}
+function fm(d){return (d.getMonth()+1)+'/'+d.getDate()+'('+DOW[d.getDay()]+')'}
+function diff(a,b){return Math.round((b-a)/864e5)}
+function compute(){
+ var ev=[],d0,rcv,sE,bS;
+ function E(c,n,s,e,t){ev.push({c:c,n:n,s:s,e:e||s,t:t||''})}
+ function prevBiz(d){while(!isBiz(d))d=add(d,-1);return d}
+ if(P.mode==='rev'){bS=pd(P.bs);while(bS.getDay()==0||bS.getDay()==6)bS=add(bS,1);
+  rcv=prevBiz(add(bS,-P.set));d0=prevBiz(add(rcv,-P.sample));sE=add(bS,-1)}
+ else{d0=pd(P.d0);rcv=nextBiz(add(d0,+P.sample));sE=add(rcv,P.set-1);
+  bS=add(sE,1);while(bS.getDay()==0||bS.getDay()==6)bS=add(bS,1)}
+ var sS=rcv;
+ var bE=add(bS,P.live-1);
+ var pay=nextBiz(add(bE,+P.pay));
+ var ord=addBiz(pay,1);
+ var inb=add(ord,+P.prod);
+ if(P.hol){var n=0,t=inb;for(var it=0;it<6;it++){n=0;for(var x=add(ord,1);x<=t;x=add(x,1)){if(HOL[iso(x)]&&x.getDay()>0&&x.getDay()<6)n++}t=add(add(ord,+P.prod),n)}inb=t}
+ inb=nextBiz(inb);
+ var o1=addBiz(inb,+P.w1),o2=addBiz(inb,+P.w2),a1=addBiz(o1,1),a2=addBiz(o2,1);
+ var ts=add(d0,-P.talk);
+ E('dec','샘플 시안 소통·확정 기간 ('+Math.round(P.talk/7*10)/10+'주)',ts,add(d0,-1),'시안 확정은 발주 전날까지 · 헐크 레퍼런스 ↔ 우리 레퍼런스 카톡 상의');
+ E('plan','헐크 레퍼런스 수령 · 소통 시작',ts,null,'소통 기간 시작과 함께 받아야 함');
+ E('plan','소재 정보 정리 완료 (Jinyang님)',ts,null,'진주 종류·큐빅·모이사나이트·랩다이아 — 이사님께 전달');
+ E('dec','샘플 발주일',d0,null,'시안 확정은 전날까지 · 이 날짜를 기준으로 계산');
+ E('sample','샘플 제작',add(d0,1),add(rcv,-1),'확정 후 약 '+P.sample+'일 (실버+모이사는 추가 일수)');
+ E('plan','세팅 준비물 회의·결정 시작',add(sS,-14),null,'포장 방식·디피 거치대·세팅 공간 (준비기간 1주)');
+ E('plan','헐크 미팅 일정 조율 시작',add(sS,-7),null,'');
+ E('dec','세팅 준비물 확정·발주 마감',add(sS,-7),null,'확정 후 세팅 시작일까지 제작·배송 1주 (가정)');
+ E('set','샘플 수령 + 현장 세팅 시작',sS,null,'이 날 모든 것이 확정·준비 완료 · 주말·공휴일이면 다음 영업일');
+ E('set','현장 세팅',add(sS,1),sE,'샘플 수령 후 헐크 미팅 → 헐크픽 구성 (추가 개발 요청 시 약 10일)');
+ E('dec','단가·판매가 확정',add(sS,2),null,'중량은 샘플이 나와야 알 수 있어 예외');
+ E('dec','방송 상품 리스트·헐크픽 확정',add(sS,4),null,'');
+ E('live',(P.mode==='rev'?'★ 방송 시작일 (희망)':'★ 방송 시작 가능일')+'',bS,bE,'');
+ E('ord','공장 발주·3PL 입고 예약 준비 시작',bS,null,'');
+ E('ord','결제 확정 마감',pay,null,'방송 후 최대 '+P.pay+'일');
+ E('ord','공장 확정 발주',ord,null,'3PL 입고까지 '+(P.prod/7)+'주');
+ E('ord','3PL(비트로지스) 입고',inb,null,'확정발주 + '+P.prod+'일'+(P.hol?' + 휴무 반영':''));
+ var mn0=add(d0,-20),mx0=add(inb,2);for(var k in HOL){if(k>='2027-02-06'&&k<='2027-02-09')continue;var h=pd(k);if(h>=mn0&&h<=mx0)E('hol',HOL[k],h,null,'')}
+ if(pd('2027-02-09')>=mn0&&pd('2027-02-06')<=mx0)E('hol','설 연휴 (설날 2/7)',pd('2027-02-06'),pd('2027-02-09'),'공장·도금 휴무 여부 확인')
+ return {ts:ts,ev:ev,rcv:rcv,bS:bS,bE:bE,pay:pay,ord:ord,inb:inb,o1:o1,a1:a1,a2:a2,d0:d0};
+}
+function render(){
+ var R=compute(),ev=R.ev;
+ // summary
+ var lo=Math.floor(diff(R.pay,R.a1)/7),hi=Math.ceil(diff(R.pay,R.a2)/7);
+ var td=new Date();td=new Date(td.getFullYear(),td.getMonth(),td.getDate());var past=R.d0<td;var left=diff(td,R.d0);
+ var S=[['마지막 샘플 발주일',fm(R.d0)+(past?' ⚠ 이미 지남':' (오늘부터 '+left+'일)'),P.mode==='rev'?'hl':'',past?'warn':''],['시안 소통 시작 (레퍼런스 수령)',fm(R.ts)+(R.ts<td?' ⚠ 이미 지남':'')],['샘플 수령·세팅 시작',fm(R.rcv)],['방송',fm(R.bS)+(R.bE>R.bS?' ~ '+fm(R.bE):'')],['결제 확정 마감',fm(R.pay)],['확정발주',fm(R.ord)],['3PL 입고',fm(R.inb)]];
+ var sm=$('sum');sm.textContent='';
+ S.forEach(function(r){var d=document.createElement('div');d.className='sc '+(r[2]||'')+' '+(r[3]||'');var s=document.createElement('small');s.textContent=r[0];var b=document.createElement('b');b.textContent=r[1];d.appendChild(s);d.appendChild(b);sm.appendChild(d)});
+ var rs=$('res');rs.textContent='';
+ var l1=document.createElement('small'),v1=document.createElement('span');
+ if(P.mode==='rev'){rs.className='res '+(past?'bad':'ok');l1.textContent='마지막 샘플 발주일';v1.textContent=fm(R.d0)+(past?' ⚠ 이미 지남':' ✓')}
+ else{rs.className='res go';l1.textContent='방송 시작 가능일';v1.textContent=fm(R.bS)+' ✓'}
+ rs.appendChild(l1);rs.appendChild(v1);
+ // legend
+ var lg=$('lg');lg.textContent='';
+ Object.keys(CAT).forEach(function(k){var s=document.createElement('span');var i=document.createElement('i');i.style.background='var('+CAT[k][1]+')';s.appendChild(i);s.appendChild(document.createTextNode(CAT[k][0]));lg.appendChild(s)});
+ var mn=new Date(Math.min.apply(null,ev.map(function(e){return e.s}))),mx=new Date(Math.max.apply(null,ev.map(function(e){return e.e})));
+ var cal=$('cal');cal.textContent='';
+ var today=iso(new Date());
+ var _t=new Date(),lim=new Date(_t.getFullYear(),_t.getMonth(),_t.getDate());if(mn<lim)lim=mn;
+ function sameD(a,b){return a.getTime()==b.getTime()}
+ for(var y=mn.getFullYear(),mo=mn.getMonth();y<mx.getFullYear()||(y==mx.getFullYear()&&mo<=mx.getMonth());){
+  var mS=new Date(y,mo,1),mE=new Date(y,mo+1,0);
+  var mh=document.createElement('div');mh.className='mon';mh.textContent=y+'년 '+(mo+1)+'월';cal.appendChild(mh);
+  var hd=document.createElement('div');hd.className='dhs';DOW.forEach(function(w){var c=document.createElement('div');c.className='dh';c.textContent=w;hd.appendChild(c)});cal.appendChild(hd);
+  var ws=add(mS,-mS.getDay());
+  while(ws<=mE&&ws<=mx){
+   var we=add(ws,6);
+   if(we<lim){ws=add(ws,7);continue}
+   var segs=[];
+   ev.forEach(function(e){var cs=e.s;if(ws>cs)cs=ws;if(mS>cs)cs=mS;var ce=e.e;if(we<ce)ce=we;if(mE<ce)ce=mE;
+    if(cs<=ce)segs.push({e:e,cs:cs,col:diff(ws,cs),span:diff(cs,ce)+1,st:sameD(cs,e.s),en:sameD(ce,e.e)})});
+   segs.sort(function(a,b){return a.col-b.col||((b.e.c==='live')-(a.e.c==='live'))||b.span-a.span});
+   var last=[];segs.forEach(function(sg){var l=0;while(last[l]!==undefined&&last[l]>=sg.col)l++;sg.lane=l;last[l]=sg.col+sg.span-1});
+   var lanes=last.length;
+   var wk=document.createElement('div');wk.className='week';wk.style.height=Math.max(64,22+lanes*18+4)+'px';
+   for(var i=0;i<7;i++){var dt=add(ws,i),c=document.createElement('div');
+    if(dt<mS||dt>mE){c.className='cell off';wk.appendChild(c);continue}
+    c.className='cell'+((dt.getDay()==0||dt.getDay()==6)?' we':'')+(iso(dt)==today?' today':'')+((dt>=R.bS&&dt<=R.bE)?' live':'');
+    var n=document.createElement('div');n.className='n';n.textContent=dt.getDate();c.appendChild(n);wk.appendChild(c)}
+   segs.forEach(function(sg){var b=document.createElement('div');var one=sg.e.s.getTime()==sg.e.e.getTime();
+    b.className='bar '+(sg.e.c==='live'?'hi':(one?'one':'rg'+(sg.st?' s':'')+(sg.en?' e':'')));
+    b.style.setProperty('--c','var('+CAT[sg.e.c][1]+')');
+    b.style.left='calc('+(sg.col*100/7)+'% + 2px)';b.style.width='calc('+(sg.span*100/7)+'% - 4px)';b.style.top=(20+sg.lane*18)+'px';
+    b.textContent=(sg.st||sg.col==0||sameD(sg.cs,mS))?sg.e.n:'';b.title=sg.e.n+' · '+fm(sg.e.s)+(one?'':' ~ '+fm(sg.e.e));wk.appendChild(b)});
+   cal.appendChild(wk);ws=add(ws,7)
+  }
+  mo++;if(mo>11){mo=0;y++}
+ }
+ // list
+ var L=ev.slice().sort(function(a,b){return a.s-b.s||a.e-b.e});
+ var ls=$('ls');ls.textContent='';
+ L.forEach(function(e){var r=document.createElement('div');r.className='li';
+  var a=document.createElement('div');var t=document.createElement('div');t.className='dt';t.textContent=fm(e.s)+(diff(e.s,e.e)>0?' ~ '+fm(e.e):'');var dd=document.createElement('div');dd.className='dd';var D=diff(R.d0,e.s);dd.textContent='샘플 발주일 '+(D==0?'당일':(D>0?'+':'')+D+'일');a.appendChild(t);a.appendChild(dd);
+  var b=document.createElement('div');var nm=document.createElement('div');nm.className='nm';var dot=document.createElement('span');dot.className='dot';dot.style.background='var('+CAT[e.c][1]+')';nm.appendChild(dot);nm.appendChild(document.createTextNode(e.n));b.appendChild(nm);
+  if(e.t){var nt=document.createElement('div');nt.className='nt';nt.textContent=e.t;b.appendChild(nt)}
+  r.appendChild(a);r.appendChild(b);ls.appendChild(r)});
+}
+function load(){$('d0').value=P.d0;$('bs').value=P.bs;document.querySelectorAll('input[name=mode]').forEach(function(r){r.checked=r.value===P.mode});$('w_d0').style.display=P.mode==='fwd'?'':'none';$('w_bs').style.display=P.mode==='rev'?'':'none';['talk','sample','set','live','pay','prod'].forEach(function(k){$('p_'+k).value=P[k]});$('p_hol').checked=!!P.hol}
+function read(){var v=$('d0').value;if(v)P.d0=v;var b=$('bs').value;if(b)P.bs=b;var mr=document.querySelector('input[name=mode]:checked');if(mr)P.mode=mr.value;$('w_d0').style.display=P.mode==='fwd'?'':'none';$('w_bs').style.display=P.mode==='rev'?'':'none';['talk','sample','set','live','pay','prod'].forEach(function(k){var n=parseInt($('p_'+k).value,10);if(!isNaN(n)&&n>=0)P[k]=n});P.hol=$('p_hol').checked;
+ try{localStorage.setItem('hulk-tl2',JSON.stringify(P))}catch(e){}render()}
+['d0','bs','p_talk','p_sample','p_set','p_live','p_pay','p_prod','p_hol'].forEach(function(i){$(i).addEventListener('input',read);$(i).addEventListener('change',read)});
+document.querySelectorAll('input[name=mode]').forEach(function(r){r.addEventListener('change',read)});
+$('rst').addEventListener('click',function(){P=JSON.parse(JSON.stringify(DEF));try{localStorage.removeItem('hulk-tl2')}catch(e){}load();render()});
+load();render();
+})();
+</script>
+</main></body></html>
